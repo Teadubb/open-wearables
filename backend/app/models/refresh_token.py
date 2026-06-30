@@ -1,6 +1,7 @@
 from datetime import datetime
 
-from sqlalchemy.orm import Mapped
+from sqlalchemy import ForeignKey, String
+from sqlalchemy.orm import Mapped, mapped_column
 
 from app.database import BaseDbModel
 from app.mappings import FKDeveloper, FKUser, Indexed, PrimaryKey, str_64
@@ -28,3 +29,10 @@ class RefreshToken(BaseDbModel):
 
     last_used_at: Mapped[datetime | None]
     revoked_at: Mapped[datetime | None]
+
+    # Successor token id set atomically when this token is rotated out. Lets a
+    # concurrent refresh within the grace window converge on the same successor
+    # instead of 401'ing, and lets reuse-after-grace be detected as replay.
+    replaced_by: Mapped[str | None] = mapped_column(
+        String(64), ForeignKey("refresh_token.id", ondelete="SET NULL"), nullable=True
+    )

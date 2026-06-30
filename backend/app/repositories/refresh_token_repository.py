@@ -26,6 +26,20 @@ class RefreshTokenRepository:
         stmt = select(self.model).where(self.model.id == token_id, self.model.revoked_at.is_(None))
         return db_session.execute(stmt).scalar_one_or_none()
 
+    def get_token_for_update(self, db_session: DbSession, token_id: str) -> RefreshToken | None:
+        """Row-lock a refresh token by id (regardless of revoked state).
+
+        SELECT ... FOR UPDATE so two concurrent refreshes of the same token
+        serialize: the second blocks until the first commits its rotation.
+        """
+        stmt = select(self.model).where(self.model.id == token_id).with_for_update()
+        return db_session.execute(stmt).scalar_one_or_none()
+
+    def get_by_id(self, db_session: DbSession, token_id: str) -> RefreshToken | None:
+        """Fetch a token by id without filtering on revoked_at (for successor lookup)."""
+        stmt = select(self.model).where(self.model.id == token_id)
+        return db_session.execute(stmt).scalar_one_or_none()
+
     def get_by_user_id(self, db_session: DbSession, user_id: UUID) -> list[RefreshToken]:
         """Get all refresh tokens for a user."""
         stmt = select(self.model).where(self.model.user_id == user_id, self.model.revoked_at.is_(None))
